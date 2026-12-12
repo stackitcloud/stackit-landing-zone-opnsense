@@ -152,12 +152,30 @@ operator host from PR jobs. If workflow-level isolation is unavailable, keep
 running locally. Never register a general-purpose developer host or use the
 organization bootstrap identity on this runner.
 
-Provision a clean, reviewed checkout at `/opt/opnsense-lab` matching the
-dispatch commit. Prepare the inputs above, a project-scoped execution identity
-per topology, private persistent storage and the hooks on the runner. Set its
-labels to include `opnsense-lab-single` or `opnsense-lab-ha` and provide `ACCELERATOR`, `PIN_HOOK`,
-`TOKEN_HOOK` and `STACKIT_SERVICE_ACCOUNT_KEY_PATH` locally. Keep a single
-operator host for each project. Only then set the repository variable
+Protect both environments with required reviews and main-only deployment policies.
+The lab creates two service accounts with project-specific IaaS roles. Only the
+HA account can start and stop servers. Set the OpenTofu input `github_federation`
+to an object with `repository` (owner/name) and `subject_prefix` (the immutable
+`sub_claim_prefix` from GitHub's repository OIDC configuration). Keep this input
+on subsequent lab plans. Omitting it removes both trust relationships.
+
+Use a separate Linux host per project. Provision the reviewed dispatch commit
+at `/opt/opnsense-lab`, a private persistent `.local` directory and the pinned
+Accelerator scripts described above. Configure the following on each host.
+
+| LAB_TOPOLOGY | Runner label | GitHub environment |
+| --- | --- | --- |
+| single | opnsense-lab-single | opnsense-lab |
+| ha | opnsense-lab-ha | opnsense-lab-ha |
+
+Set `LAB_PROJECT_ID` and `STACKIT_SERVICE_ACCOUNT_EMAIL` from the corresponding
+`project_ids` and `runner_emails` outputs. Keep the bootstrap state, key and
+`STACKIT_SERVICE_ACCOUNT_KEY_PATH` off the runner. Set `ACCELERATOR` and
+`PIN_HOOK`. In Actions, this hook receives the short-lived STACKIT token via
+stdin until EOF. The HA power check also uses federation automatically.
+OpenTofu reads a fresh GitHub assertion via an anonymous memory file on Linux.
+Before activation, verify both hosts and the restriction to this workflow.
+Only then set the repository variable
 `OPNSENSE_LAB_READY=true`. Dispatch **Live appliance qualification** with a
 candidate ID and one topology or both. Each project runs independently.
 Logs stay under `.local/`. Check inventory after cancellation or timeout.

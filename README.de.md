@@ -154,12 +154,31 @@ Den Betreiberrechner von PR-Jobs isolieren. Ohne diese Trennung lokal testen.
 Keinen allgemeinen Entwicklerrechner registrieren und auf dem Runner keinen
 Bootstrap-Zugang der Organisation einsetzen.
 
-Unter `/opt/opnsense-lab` den geprüften Commit des Workflow-Starts ohne lokale
-Änderungen bereitstellen. Die oben beschriebenen Eingaben, einen Projektzugang
-je Topologie, privaten dauerhaften Speicher und die beiden Programme vorbereiten.
-Das Runner-Label `opnsense-lab-single` oder `opnsense-lab-ha` vergeben und `ACCELERATOR`, `PIN_HOOK`,
-`TOKEN_HOOK` und `STACKIT_SERVICE_ACCOUNT_KEY_PATH` lokal setzen. Je Projekt
-einen festen Betreiberrechner verwenden. Erst danach die Repository-Variable
+Beide Environments erfordern ein Review und erlauben nur main. Das Lab legt je
+Projekt einen Service Account mit eigener IaaS-Rolle an. Nur der HA-Zugang
+darf Server starten und stoppen. Die OpenTofu-Variable `github_federation`
+enthält `repository` (Organisation/Repository) und `subject_prefix` (das
+unveränderliche `sub_claim_prefix` der GitHub-OIDC-Konfiguration). Die Eingabe
+bei Folgeplänen beibehalten. Ohne diese Eingabe entfernt OpenTofu beide
+Vertrauensbeziehungen.
+
+Je Projekt einen eigenen Linux-Rechner mit dem geprüften Commit unter
+`/opt/opnsense-lab`, einem privaten dauerhaften Verzeichnis `.local` und den
+oben beschriebenen Accelerator-Skripten einrichten.
+
+| LAB_TOPOLOGY | Runner-Label | GitHub-Environment |
+| --- | --- | --- |
+| single | opnsense-lab-single | opnsense-lab |
+| ha | opnsense-lab-ha | opnsense-lab-ha |
+
+`LAB_PROJECT_ID` und `STACKIT_SERVICE_ACCOUNT_EMAIL` aus den zugehörigen
+Outputs `project_ids` und `runner_emails` setzen. Bootstrap-State, Schlüssel
+und `STACKIT_SERVICE_ACCOUNT_KEY_PATH` bleiben außerhalb des Runners.
+`ACCELERATOR` und `PIN_HOOK` lokal setzen. In Actions erhält das Prüfprogramm
+das kurzlebige STACKIT-Token über stdin bis EOF. Der HA-Stromtest nutzt
+ebenfalls die Föderation. OpenTofu liest je Aufruf eine frische GitHub-Assertion
+aus einer anonymen Datei im Arbeitsspeicher. Beide Rechner und die Beschränkung
+auf diesen Workflow prüfen. Erst danach die Repository-Variable
 `OPNSENSE_LAB_READY=true` setzen. **Live appliance qualification** mit einer
 Kandidaten-ID und einer oder beiden Topologien starten. Beide Projekte laufen
 unabhängig. Protokolle bleiben unter `.local/`. Nach Abbruch oder Zeitüberschreitung

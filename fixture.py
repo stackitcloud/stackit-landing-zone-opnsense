@@ -3,6 +3,7 @@ import argparse
 from contextlib import contextmanager
 import fcntl
 import ipaddress
+import identity
 import shutil
 import json
 import os
@@ -35,7 +36,7 @@ def locked(topology):
 def run(topology, phase):
     work = ROOT / ".local" / topology
     tofu = os.environ.get("TOFU", "tofu")
-    env = {k: os.environ[k] for k in ("PATH", "HOME", "STACKIT_SERVICE_ACCOUNT_KEY_PATH")}
+    env = {k: os.environ[k] for k in ("PATH", "HOME")}
     env.update(CHECKPOINT_DISABLE="1", TF_IN_AUTOMATION="true", TF_DATA_DIR=str(work / "data"))
     state = work / "terraform.tfstate"
     if phase in ("destroy", "check"):
@@ -53,17 +54,23 @@ def run(topology, phase):
 
     def cmd(*args, lab=False):
         directory = LAB if lab else work
-        result = subprocess.run([tofu, *args], cwd=ROOT / 'infra' / ('lab' if lab else 'fixture'),
-                                env=dict(env, TF_ENCRYPTION=encryption(directory/'state.key'),
-                                         TF_DATA_DIR=str(directory/'data')), capture_output=True)
+        with identity.credentials(bound_project) as auth:
+            result = subprocess.run(
+                [tofu, *args], cwd=ROOT / 'infra' / ('lab' if lab else 'fixture'),
+                env=dict(env, **auth, TF_ENCRYPTION=encryption(directory/'state.key'),
+                         TF_DATA_DIR=str(directory/'data')), capture_output=True)
         if result.returncode:
             (work / (args[0]+'.err')).write_bytes(result.stderr + result.stdout)
             raise RuntimeError('OpenTofu ' + args[0] + ' failed, inspect protected local log')
         return result.stdout
 
-    projects = json.loads(cmd('output','-state='+str(LAB/'terraform.tfstate'),'-json','project_ids',lab=True))
-    require(set(projects) == {'ha','single'} and projects['ha'] != projects['single'], 'invalid lab')
-    project = projects[topology]
+    bound_project = identity.binding(topology)
+    if bound_project:
+        project = bound_project
+    else:
+        projects = json.loads(cmd('output','-state='+str(LAB/'terraform.tfstate'),'-json','project_ids',lab=True))
+        require(set(projects) == {'ha','single'} and projects['ha'] != projects['single'], 'invalid lab')
+        project = projects[topology]
     print(topology, phase, project, flush=True)
     inputs = work/'inputs.json'
     image = work/'firewall-image.qcow2'

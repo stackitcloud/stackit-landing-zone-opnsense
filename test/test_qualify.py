@@ -20,6 +20,7 @@ class Qualification(unittest.TestCase):
             (self.work / 'terraform.tfstate').touch()
             (self.work / 'fixture.json').write_text(json.dumps({'project': 'lab'}))
 
+    @patch.dict('os.environ', {'GITHUB_ACTIONS': 'false'})
     def run_lab(self, failure=None):
         def command(args, **kwargs):
             action = args[-1] if args[0] == qualify.sys.executable else args[0]

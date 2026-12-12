@@ -10,6 +10,7 @@ terraform {
 
 provider "stackit" {
   default_region = "eu01"
+  experiments    = ["iam"]
 }
 
 variable "organization_id" {

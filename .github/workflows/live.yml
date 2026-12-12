@@ -46,7 +46,10 @@ jobs:
           fi
   qualify:
     needs: prepare
-    environment: opnsense-lab
+    permissions:
+      contents: read
+      id-token: write
+    environment: ${{ matrix.topology == 'ha' && 'opnsense-lab-ha' || 'opnsense-lab' }}
     strategy:
       fail-fast: false
       matrix:
@@ -54,7 +57,9 @@ jobs:
     concurrency:
       group: opnsense-lab-${{ matrix.topology }}
       cancel-in-progress: false
-    runs-on: [self-hosted, linux, "opnsense-lab-${{ matrix.topology }}"]
+    runs-on:
+      group: opnsense-lab
+      labels: "opnsense-lab-${{ matrix.topology }}"
     timeout-minutes: 90
     steps:
       - name: Run reviewed operator checkout and verify cleanup
@@ -69,7 +74,8 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=normal)"
           export CANDIDATE="$RELEASE.json"
           args=("$TOPOLOGY" "$ACCELERATOR" "$PIN_HOOK")
-          if [[ "$TOPOLOGY" == ha ]]; then args+=(--token "$TOKEN_HOOK"); fi
+          test "$LAB_TOPOLOGY" = "$TOPOLOGY"
+          test -z "${STACKIT_SERVICE_ACCOUNT_KEY_PATH:-}"
           python3 -B qualify.py "${args[@]}" > ".local/$TOPOLOGY-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log" 2>&1 || {
             echo "::error::Qualification failed. Inspect the protected operator log and verify cleanup."
             exit 1
