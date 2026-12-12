@@ -31,11 +31,32 @@ The candidate records the exact Accelerator and provider versions to test.
 Review the expected digest independently before accepting a candidate.
 Never change an existing release identifier to point at new bytes.
 
-The catalogue module builds an unsigned proposal from the previous trusted
-catalogue and a qualification record. It requires matching image and manifest
-hashes and report hashes for standalone, HA, configuration, failover, retry and
-retirement. It checks structure only. The approver must verify the underlying
-reports. Managed signing and publication are pending.
+Run **Publish signed OPNsense catalogue** on main with the release identifier,
+the two live run IDs and the offline integration run ID. Use the same live ID
+twice when both jobs passed together. The workflow compares the tested files
+with the release revision and checks the exact candidate digest, TLS checks,
+repeated login, drift, alias lifecycle, failover, recovery and empty inventory.
+A cleanup-only run cannot qualify an image. If another job failed in a selected
+run, its cleanup must have passed and the failure appears in the review summary.
+
+An independent reviewer checks the linked results, any failed attempts and
+the external build provenance before approving `opnsense-release`. Keep that
+environment restricted to main with a required reviewer. The private Ed25519
+key is its secret `CATALOGUE_ED25519`. Distribute the trusted public key
+`release-key.pem` separately. The job rebuilds the proposal, compares the
+reviewed digest and signs the catalogue, manifest and evidence. It publishes
+only metadata under `opnsense-<release>`. Keep prior releases available.
+Do not rotate the key without migrating the signing history and consumer trust.
+
+To update the standalone Accelerator, download the approved catalogue and
+signature and run the following command at the Accelerator root with the
+tested source commit available locally. Review and commit the resulting
+`bin/opnsense/snapshot.json` in the Accelerator repository. Never copy a
+private key, raw job logs or lab state into that repository.
+
+```sh
+node bin/opnsense-image.mjs install /path/to/verified-release
+```
 
 The consumer accepts an Ed25519 signature over the exact catalogue bytes,
 including all embedded manifests. Supply a trusted PEM public key independently.

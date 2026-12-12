@@ -31,12 +31,34 @@ Vertrag 1 erwartet amd64, BIOS und eine eigenständige virtuelle Festplatte mit
 Vor der Übernahme die erwartete Prüfsumme unabhängig bestätigen. Eine Release-ID
 darf nie für andere Image-Inhalte wiederverwendet werden.
 
-Das Katalogmodul erstellt aus dem bisherigen vertrauenswürdigen Katalog und
-dem Testnachweis einen unsignierten Vorschlag. Es verlangt passende Image- und
-Manifest-Prüfsummen sowie Berichtsdigests für Einzelbetrieb, HA, Konfiguration,
-Failover, Wiederholung und Rückbau. Es prüft nur die Struktur. Vor der Freigabe
-müssen die Berichte selbst geprüft werden. Verwaltete Signatur und
-Veröffentlichung stehen aus.
+**Publish signed OPNsense catalogue** auf main mit Release-ID, den beiden
+Live-Lauf-IDs und der Lauf-ID des Offline-Integrationstests starten. Bei gemeinsam
+erfolgreichen Jobs dieselbe Live-ID zweimal angeben. Der Workflow vergleicht die
+getesteten Dateien mit dem Release-Stand und prüft Kandidaten-Prüfsumme, TLS,
+erneute Anmeldung, Drift, Alias-Änderungen, Failover, Wiederanlauf und leeres
+Inventar. Ein reiner Rückbau qualifiziert kein Image. Scheitert ein anderer Job
+im gewählten Lauf, muss dessen Bereinigung erfolgreich sein. Der Fehler bleibt
+in der Freigabeübersicht sichtbar.
+
+Eine zweite Person prüft die verlinkten Ergebnisse, fehlgeschlagene Versuche und
+die Herkunft des externen Builds vor der Freigabe von `opnsense-release`.
+Dieses Environment auf main beschränken und ein Review voraussetzen. Sein Secret
+`CATALOGUE_ED25519` enthält den privaten Ed25519-Schlüssel. Den öffentlichen
+Vertrauensschlüssel `release-key.pem` getrennt verteilen. Der Job berechnet den
+Vorschlag erneut, prüft die freigegebene Prüfsumme und signiert Katalog, Manifest
+und Nachweis. Unter `opnsense-<release>` veröffentlicht er nur Metadaten.
+Frühere Releases aufbewahren. Beim Schlüsselwechsel die Signaturhistorie und
+die Vertrauensschlüssel der Verbraucher gemeinsam migrieren.
+
+Für ein Update des eigenständigen Accelerators den freigegebenen Katalog und
+seine Signatur herunterladen. Im Accelerator-Repository den folgenden Befehl
+mit lokal verfügbarem getesteten Commit ausführen. Die erzeugte Datei
+`bin/opnsense/snapshot.json` prüfen und im Accelerator-Repository einchecken.
+Private Schlüssel, Jobprotokolle und Lab-State bleiben außerhalb dieses Repositorys.
+
+```sh
+node bin/opnsense-image.mjs install /path/to/verified-release
+```
 
 Der Client prüft eine Ed25519-Signatur über den vollständigen Katalog mit allen
 eingebetteten Manifesten. Den vertrauenswürdigen öffentlichen PEM-Schlüssel
