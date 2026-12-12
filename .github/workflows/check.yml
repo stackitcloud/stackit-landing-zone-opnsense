@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: node test/image.test.mjs
+      - run: node --test test/*.test.mjs
       - run: python3 -m py_compile appliance.py failover.py fixture.py qualify.py identity.py hosted.py pin.py
       - run: node --check console.cjs
       - run: /usr/bin/python3 -m unittest discover -s test

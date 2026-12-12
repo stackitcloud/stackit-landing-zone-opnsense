@@ -1,0 +1,73 @@
+name: Publish signed OPNsense catalogue
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Candidate release identifier
+        type: string
+        required: true
+      single_run:
+        description: Live workflow run ID with successful single job
+        type: string
+        required: true
+      ha_run:
+        description: Live workflow run ID with successful HA job
+        type: string
+        required: true
+      integration_run:
+        description: Successful offline Accelerator integration run ID
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: opnsense-publication
+  cancel-in-progress: false
+env:
+  RELEASE: ${{ inputs.release }}
+  SINGLE_RUN: ${{ inputs.single_run }}
+  HA_RUN: ${{ inputs.ha_run }}
+  INTEGRATION_RUN: ${{ inputs.integration_run }}
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      catalogue: ${{ steps.review.outputs.catalogue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node --test test/*.test.mjs
+      - id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node publish.mjs >> "$GITHUB_OUTPUT"
+  publish:
+    needs: review
+    environment: opnsense-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Revalidate reviewed evidence and sign
+        env:
+          EXPECTED: ${{ needs.review.outputs.catalogue }}
+          CATALOGUE_ED25519: ${{ secrets.CATALOGUE_ED25519 }}
+          GH_TOKEN: ${{ github.token }}
+        run: node publish.mjs sign
+      - name: Publish reviewed metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "opnsense-$RELEASE" publication/* --target "$GITHUB_SHA" \
+            --title "OPNsense $RELEASE" --notes-file "$GITHUB_WORKSPACE/RELEASE.md" --latest
