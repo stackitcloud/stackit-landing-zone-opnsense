@@ -1,1 +1,1 @@
-{"name":"opnsense-lab","private":true,"dependencies":{"playwright-core":"1.63.0"}}
+{"name":"opnsense-lab","private":true,"license":"Apache-2.0","dependencies":{"playwright-core":"1.63.0"}}

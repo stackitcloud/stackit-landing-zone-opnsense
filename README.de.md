@@ -5,7 +5,7 @@
 Dieses Repository prüft extern erzeugte OPNsense-Images für den Landing Zone
 Accelerator. Der erste Kandidat entspricht dem Image aus Accelerator-Commit
 `7f2b44ba`. Der Build bleibt extern. Die Endung der Release-ID kennzeichnet
-die Übernahme. Bisher wurde hier kein Release freigegeben.
+die Übernahme. Signierte Kataloge stehen unter [Releases](https://github.com/stackitcloud/stackit-landing-zone-opnsense/releases) bereit.
 
 ## Kandidaten prüfen
 
@@ -74,7 +74,7 @@ Der Aufrufer schützt die Auswahl und liefert die vertrauenswürdige Datei
 `runtime.json` aus seinem eigenen Build. Beide Befehle prüfen die exakte
 Übereinstimmung von `accelerator`, `stackitProvider`, `opnsenseProvider`
 und `contract`. Ein Stable-Wechsel
-ändert das festgelegte Image nicht. Die gehosteten Runner verwenden diese Befehle
+ändert das festgelegte Image nicht. Die gehosteten Configurator-Runner verwenden diese Befehle
 noch nicht. Ein neues Image aktualisiert bestehende Boot-Volumes nicht.
 
 ## Integration mit dem Accelerator
@@ -216,3 +216,9 @@ in `recover_run` starten. Der Lauf stellt den State ausschließlich für den
 Rückbau wieder her. Bei Ausfall vor dem Upload oder abgelaufenem Artefakt
 das Projektinventar prüfen und die betroffenen Ressourcen manuell abgleichen.
 Das dauerhafte Lab bleibt erhalten.
+
+## Lizenz
+
+Die Werkzeuge, der Infrastrukturcode und die Dokumentation dieses Repositorys
+stehen unter der [Apache-Lizenz 2.0](LICENSE). Für externe OPNsense-Images,
+Plugins und Abhängigkeiten Dritter gelten die jeweiligen eigenen Lizenzen.

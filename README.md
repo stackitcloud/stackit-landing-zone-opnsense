@@ -5,7 +5,7 @@
 This repository checks externally built OPNsense images for the Landing Zone
 Accelerator. The initial candidate is the image already referenced by Accelerator
 commit `7f2b44ba`. Its build process remains external. The local release suffix
-identifies this intake. No release has been promoted here.
+identifies this intake. See [Releases](https://github.com/stackitcloud/stackit-landing-zone-opnsense/releases) for signed catalogues.
 
 ## Inspect a candidate
 
@@ -71,7 +71,7 @@ node cli.mjs prepare catalogue.json catalogue.sig trusted.pem runtime.json selec
 The caller protects the lock and supplies trusted runtime metadata in
 `runtime.json` from its own build. Both commands require exact matches for
 `accelerator`, `stackitProvider`, `opnsenseProvider` and `contract`. A newer stable selection
-cannot change the pinned image. These commands are not yet wired into hosted
+cannot change the pinned image. These commands are not yet wired into hosted Configurator
 runners. A new image does not upgrade existing boot volumes.
 
 ## Accelerator integration
@@ -214,3 +214,9 @@ the same release and affected topology with the original workflow run ID in
 runner disappears before upload or the artifact has expired, inspect the
 project inventory and reconcile the affected resources manually. Never
 destroy the persistent lab root as a recovery measure.
+
+## License
+
+The tools, infrastructure code and documentation in this repository are
+licensed under the [Apache License 2.0](LICENSE). External OPNsense images,
+plugins and third-party dependencies retain their respective licenses.
