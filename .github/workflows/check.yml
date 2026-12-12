@@ -1,0 +1,23 @@
+name: Check release tooling
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node test/image.test.mjs
+      - name: Validate candidate files
+        run: |
+          node --input-type=module <<'JS'
+          import {readdir,readFile} from 'node:fs/promises';
+          import {candidate} from './image.mjs';
+          for (const name of await readdir('candidates')) {
+            const m = candidate(await readFile('candidates/' + name));
+            if (name !== m.release + '.json') throw Error('filename_mismatch');
+          }
+          JS

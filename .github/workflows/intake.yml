@@ -1,0 +1,38 @@
+name: Verify external image
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Candidate release ID
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths: ['candidates/**']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify the external image without booting it
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$RELEASE" ]]; then
+            [[ "$RELEASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+            files=("candidates/$RELEASE.json")
+          else
+            files=(candidates/*.json)
+          fi
+          for file in "${files[@]}"; do
+            work=$(mktemp -d)
+            node cli.mjs inspect "$file" "$work" | tee -a "$GITHUB_STEP_SUMMARY"
+            rm -- "$work/firewall-image.qcow2"
+            rmdir "$work"
+          done

@@ -1,0 +1,52 @@
+# STACKIT Landing Zone OPNsense
+
+[English](README.md) | [Deutsch](README.de.md)
+
+This repository checks externally built OPNsense images for the Landing Zone
+Accelerator. The initial candidate is the image already referenced by Accelerator
+commit `7f2b44ba`. Its build process remains external. The local release suffix
+identifies this intake. No release has been promoted here.
+
+## Inspect a candidate
+
+Use Node.js 22 or later. Run from the repository root in a fresh private directory
+for the output. No cloud credentials are required.
+
+```sh
+node test/image.test.mjs
+work=$(mktemp -d)
+node cli.mjs inspect candidates/26.7.11-1.json "$work"
+```
+
+Append a local QCOW2 path to inspect an existing download. The command checks
+size, SHA-256 and selected QCOW2 v3 header fields before exposing
+`firewall-image.qcow2`. Remove the scratch directory after inspection.
+The external image workflow repeats this check on candidate changes on main
+or manually for one release. This does not boot or qualify the appliance.
+
+## Release boundary
+
+Contract 1 targets amd64, BIOS boot and a standalone 16 GiB virtual disk.
+The candidate records the exact Accelerator and provider versions to test.
+Review the expected digest independently before accepting a candidate.
+Never change an existing release identifier to point at new bytes.
+
+The catalogue module builds an unsigned proposal from the previous trusted
+catalogue and a qualification record. It requires matching image and manifest
+hashes and report hashes for standalone, HA, configuration, failover, retry and
+retirement. It checks structure only. The approver must verify the underlying
+reports. Live tests, managed signing and publication are pending.
+
+The consumer accepts an Ed25519 signature over the exact catalogue bytes,
+including all embedded manifests. Supply a trusted PEM public key independently.
+After qualification, select once and preserve the resulting lock with the
+approved plan. Prepare in a fresh job directory for each run.
+
+```sh
+node cli.mjs select catalogue.json catalogue.sig trusted.pem selection.json
+node cli.mjs prepare catalogue.json catalogue.sig trusted.pem selection.json "$work"
+```
+
+The caller checks compatibility and protects the lock. A newer stable selection
+cannot change the pinned image. These commands are not yet wired into hosted
+runners. A new image does not upgrade existing boot volumes.
