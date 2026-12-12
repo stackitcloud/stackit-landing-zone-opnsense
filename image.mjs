@@ -25,7 +25,7 @@ export function candidate(raw) {
 }
 
 // The public key comes from the operator, never from downloaded metadata.
-export function resolveRelease(bytes, signature, publicKey, pin) {
+export function resolveRelease(bytes, signature, publicKey, runtime, pin) {
   if (pin !== undefined && (!pin || typeof pin.release !== 'string')) throw Error('invalid_pin');
   const key = createPublicKey(publicKey);
   if (key.asymmetricKeyType !== 'ed25519' || !verify(null, bytes, key, signature))
@@ -36,6 +36,9 @@ export function resolveRelease(bytes, signature, publicKey, pin) {
   if (matches.length !== 1) throw Error('unknown_or_duplicate_release');
   const entry = matches[0];
   const manifest = candidate(JSON.stringify(entry.manifest));
+  for (const field of ['accelerator', 'stackitProvider', 'opnsenseProvider', 'contract']) {
+    if (runtime?.[field] !== manifest[field]) throw Error('incompatible_runtime');
+  }
   const lock = {release: manifest.release, manifestSha256: digest(JSON.stringify(manifest)), sha256: manifest.sha256};
   if (!validDigest(entry.evidenceSha256) ||
       (pin && (pin.manifestSha256 !== lock.manifestSha256 || pin.sha256 !== lock.sha256)))

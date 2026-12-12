@@ -9,9 +9,9 @@ try {
     await prepare(manifest, dir, local);
     console.log(JSON.stringify({release: manifest.release, manifestSha256: digest(JSON.stringify(manifest)),
       sha256: manifest.sha256, checks: ['size','sha256','qcow2-header']}));
-  } else if (['select','prepare'].includes(mode) && args.length === (mode === 'select' ? 4 : 5)) {
-    const [catalogue, sig, key, lock, dir] = args;
-    const selected = resolveRelease(await readFile(catalogue), await readFile(sig), await readFile(key),
+  } else if (['select','prepare'].includes(mode) && args.length === (mode === 'select' ? 5 : 6)) {
+    const [catalogue, sig, key, runtime, lock, dir] = args;
+    const selected = resolveRelease(await readFile(catalogue), await readFile(sig), await readFile(key), JSON.parse(await readFile(runtime)),
       mode === 'select' ? undefined : JSON.parse(await readFile(lock)));
     if (mode === 'select') await writeFile(lock, JSON.stringify(selected.lock), {flag: 'wx'});
     else await prepare(selected.manifest, dir);

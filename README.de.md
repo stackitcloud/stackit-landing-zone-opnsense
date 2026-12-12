@@ -44,10 +44,13 @@ separat bereitstellen. Nach der Qualifikation einmal auswählen und die Auswahl
 mit dem freigegebenen Plan sichern. Für jeden Lauf ein leeres Verzeichnis nutzen.
 
 ```sh
-node cli.mjs select catalogue.json catalogue.sig trusted.pem selection.json
-node cli.mjs prepare catalogue.json catalogue.sig trusted.pem selection.json "$work"
+node cli.mjs select catalogue.json catalogue.sig trusted.pem runtime.json selection.json
+node cli.mjs prepare catalogue.json catalogue.sig trusted.pem runtime.json selection.json "$work"
 ```
 
-Der Aufrufer prüft die Kompatibilität und schützt die Auswahl. Ein Stable-Wechsel
+Der Aufrufer schützt die Auswahl und liefert die vertrauenswürdige Datei
+`runtime.json` aus seinem eigenen Build. Beide Befehle prüfen die exakte
+Übereinstimmung von `accelerator`, `stackitProvider`, `opnsenseProvider`
+und `contract`. Ein Stable-Wechsel
 ändert das festgelegte Image nicht. Die gehosteten Runner verwenden diese Befehle
 noch nicht. Ein neues Image aktualisiert bestehende Boot-Volumes nicht.

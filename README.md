@@ -43,10 +43,12 @@ After qualification, select once and preserve the resulting lock with the
 approved plan. Prepare in a fresh job directory for each run.
 
 ```sh
-node cli.mjs select catalogue.json catalogue.sig trusted.pem selection.json
-node cli.mjs prepare catalogue.json catalogue.sig trusted.pem selection.json "$work"
+node cli.mjs select catalogue.json catalogue.sig trusted.pem runtime.json selection.json
+node cli.mjs prepare catalogue.json catalogue.sig trusted.pem runtime.json selection.json "$work"
 ```
 
-The caller checks compatibility and protects the lock. A newer stable selection
+The caller protects the lock and supplies trusted runtime metadata in
+`runtime.json` from its own build. Both commands require exact matches for
+`accelerator`, `stackitProvider`, `opnsenseProvider` and `contract`. A newer stable selection
 cannot change the pinned image. These commands are not yet wired into hosted
 runners. A new image does not upgrade existing boot volumes.

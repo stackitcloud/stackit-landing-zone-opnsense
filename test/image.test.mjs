@@ -34,12 +34,17 @@ test('require complete evidence for the same build and preserve previous release
 test('a stable change never changes an approved selection', () => {
   const {publicKey, privateKey} = generateKeyPairSync('ed25519');
   const key = publicKey.export({type:'spki',format:'pem'});
-  function select(c, pin) {
+  function select(c, pin, runtime = m) {
     const data = Buffer.from(JSON.stringify(c));
-    return resolveRelease(data,sign(null,data,privateKey),key,pin);
+    return resolveRelease(data,sign(null,data,privateKey),key,runtime,pin);
   }
   const first = add(initial,m);
   const {lock} = select(first);
+  for (const field of ['accelerator','stackitProvider','opnsenseProvider','contract']) {
+    const runtime = {...m,[field]:'other'};
+    assert.throws(() => select(first,undefined,runtime), /incompatible_runtime/);
+    assert.throws(() => select(first,lock,runtime), /incompatible_runtime/);
+  }
   const next = add(first,{...m,release:'26.7.11-2'});
   assert.equal(select(next).manifest.release,'26.7.11-2');
   assert.deepEqual(select(next,lock).lock,lock);
