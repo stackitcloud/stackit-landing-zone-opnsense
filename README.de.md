@@ -144,3 +144,29 @@ Eingaben `python3 fixture.py ha destroy` oder `python3 fixture.py single destroy
 ausführen. Fehlt der State, den Bestand manuell abgleichen. Fehlerprotokolle
 und Zertifikate vertraulich behandeln. Die CI prüft nur lokal und mit
 simulierten Providern. Der Live-Test veröffentlicht keine Images.
+
+### Manueller Live-Workflow
+
+Der Live-Workflow läuft auf main. Vor der Aktivierung eine eigene Runner-Gruppe
+auf diesen geprüften Workflow auf main beschränken und das Environment
+`opnsense-lab` durch Branch-Regeln und verpflichtende Reviews schützen.
+Den Betreiberrechner von PR-Jobs isolieren. Ohne diese Trennung lokal testen.
+Keinen allgemeinen Entwicklerrechner registrieren und auf dem Runner keinen
+Bootstrap-Zugang der Organisation einsetzen.
+
+Unter `/opt/opnsense-lab` den geprüften Commit des Workflow-Starts ohne lokale
+Änderungen bereitstellen. Die oben beschriebenen Eingaben, einen Projektzugang
+je Topologie, privaten dauerhaften Speicher und die beiden Programme vorbereiten.
+Das Runner-Label `opnsense-lab-single` oder `opnsense-lab-ha` vergeben und `ACCELERATOR`, `PIN_HOOK`,
+`TOKEN_HOOK` und `STACKIT_SERVICE_ACCOUNT_KEY_PATH` lokal setzen. Je Projekt
+einen festen Betreiberrechner verwenden. Erst danach die Repository-Variable
+`OPNSENSE_LAB_READY=true` setzen. **Live appliance qualification** mit einer
+Kandidaten-ID und einer oder beiden Topologien starten. Beide Projekte laufen
+unabhängig. Protokolle bleiben unter `.local/`. Nach Abbruch oder Zeitüberschreitung
+das Inventar prüfen.
+
+Meldet das Primärsystem nach der Konfiguration BACKUP, beobachtet das Lab
+beide Knoten bis zu sechs Minuten, solange der zweite Knoten MASTER ist.
+Eine verspätete Rollenwahl bleibt als fehlgeschlagene Erstprüfung sichtbar.
+Fehlt die virtuelle IP oder melden beide dieselbe Rolle, endet die Beobachtung
+sofort. Siehe [Issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).

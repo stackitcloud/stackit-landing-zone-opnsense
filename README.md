@@ -142,3 +142,27 @@ After a host crash inspect the project and state, then run
 the original inputs. If state is missing, reconcile the inventory manually.
 Keep local errors and pin material private. CI only runs offline checks and
 mock plans. Live tests do not publish or promote images.
+
+### Manual live workflow
+
+The live workflow runs on main only. Before enabling it, restrict a dedicated
+runner group to this reviewed workflow on main, protect the `opnsense-lab`
+environment with branch restrictions and required reviewers, and isolate the
+operator host from PR jobs. If workflow-level isolation is unavailable, keep
+running locally. Never register a general-purpose developer host or use the
+organization bootstrap identity on this runner.
+
+Provision a clean, reviewed checkout at `/opt/opnsense-lab` matching the
+dispatch commit. Prepare the inputs above, a project-scoped execution identity
+per topology, private persistent storage and the hooks on the runner. Set its
+labels to include `opnsense-lab-single` or `opnsense-lab-ha` and provide `ACCELERATOR`, `PIN_HOOK`,
+`TOKEN_HOOK` and `STACKIT_SERVICE_ACCOUNT_KEY_PATH` locally. Keep a single
+operator host for each project. Only then set the repository variable
+`OPNSENSE_LAB_READY=true`. Dispatch **Live appliance qualification** with a
+candidate ID and one topology or both. Each project runs independently.
+Logs stay under `.local/`. Check inventory after cancellation or timeout.
+
+If the primary reports BACKUP after configuration, the lab observes both
+nodes for up to six minutes while the secondary remains MASTER. A delayed
+election stays visible as a failed native check. A missing VIP, two masters
+or two backups stops observation immediately. See [issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).

@@ -14,6 +14,31 @@ import time
 from fixture import ROOT, require, locked
 
 
+def observe_election(client, timeout=360):
+    """Diagnose delayed elections without reconfiguring either peer."""
+    peers = [client(0), client(1)]
+    start = time.monotonic()
+    previous = None
+    while True:
+        roles = []
+        for peer in peers:
+            status = json.loads(peer.request('/api/diagnostics/interface/get_vip_status'))
+            matches = [r['status'] for r in status['rows']
+                       if str(r.get('vhid')) == '42' and r.get('subnet') == '10.98.17.6']
+            if len(matches) != 1 or matches[0] not in ('MASTER', 'BACKUP'):
+                return False
+            roles.append(matches[0])
+        elapsed = time.monotonic() - start
+        if roles != previous:
+            print('HA roles after', int(elapsed), 'seconds:', *roles, flush=True)
+            previous = roles
+        if roles == ['MASTER', 'BACKUP']:
+            return True
+        if roles != ['BACKUP', 'MASTER'] or elapsed >= timeout:
+            return False
+        time.sleep(5)
+
+
 def probe(topology, phase):
     work = ROOT/'.local'/topology
     fixture = json.loads((work/'fixture.json').read_text())
@@ -109,6 +134,10 @@ def probe(topology, phase):
                                     env=current,capture_output=True,timeout=240)
             if result.returncode:
                 (work/'configure.err').write_bytes(result.stdout+result.stderr)
+                if (role == 'primary' and result.returncode == 1
+                        and b"expected MASTER for role primary" in result.stderr
+                        and observe_election(client)):
+                    raise RuntimeError('primary election recovered after the Accelerator deadline')
                 raise RuntimeError(role+' configuration failed')
             print(role,'configured',flush=True)
             if phase == 'backup':
