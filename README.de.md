@@ -35,7 +35,7 @@ Das Katalogmodul erstellt aus dem bisherigen vertrauenswürdigen Katalog und
 dem Testnachweis einen unsignierten Vorschlag. Es verlangt passende Image- und
 Manifest-Prüfsummen sowie Berichtsdigests für Einzelbetrieb, HA, Konfiguration,
 Failover, Wiederholung und Rückbau. Es prüft nur die Struktur. Vor der Freigabe
-müssen die Berichte selbst geprüft werden. Live-Tests, verwaltete Signatur und
+müssen die Berichte selbst geprüft werden. Verwaltete Signatur und
 Veröffentlichung stehen aus.
 
 Der Client prüft eine Ed25519-Signatur über den vollständigen Katalog mit allen
@@ -142,51 +142,55 @@ Bei Fehlern räumt der Test über seinen eigenen verschlüsselten State auf.
 Nach einem Rechnerausfall zuerst Projekt und State prüfen. Mit unveränderten
 Eingaben `python3 fixture.py ha destroy` oder `python3 fixture.py single destroy`
 ausführen. Fehlt der State, den Bestand manuell abgleichen. Fehlerprotokolle
-und Zertifikate vertraulich behandeln. Die CI prüft nur lokal und mit
+und Zertifikate vertraulich behandeln. Pull Requests prüfen lokal und mit
 simulierten Providern. Der Live-Test veröffentlicht keine Images.
 
-### Manueller Live-Workflow
+## Live-Test mit GitHub-hosted Runnern
 
-Der Live-Workflow läuft auf main. Vor der Aktivierung eine eigene Runner-Gruppe
-auf diesen geprüften Workflow auf main beschränken und das Environment
-`opnsense-lab` durch Branch-Regeln und verpflichtende Reviews schützen.
-Den Betreiberrechner von PR-Jobs isolieren. Ohne diese Trennung lokal testen.
-Keinen allgemeinen Entwicklerrechner registrieren und auf dem Runner keinen
-Bootstrap-Zugang der Organisation einsetzen.
+**Live appliance qualification** auf main mit einer geprüften Version wie
+`26.7.11-1` starten. Als Topologie `single`, `ha` oder `both` wählen.
+`recover_run` leer lassen. Den Commit prüfen und die ausgewählten Environments
+freigeben. Getrennte Ubuntu-Runner testen beide Topologien parallel. Pro Projekt
+läuft jeweils ein Job. Unerwartete Bestände stoppen die Bereitstellung.
 
-Beide Environments erfordern ein Review und erlauben nur main. Das Lab legt je
-Projekt einen Service Account mit eigener IaaS-Rolle an. Nur der HA-Zugang
-darf Server starten und stoppen. Die OpenTofu-Variable `github_federation`
-enthält `repository` (Organisation/Repository) und `subject_prefix` (das
-unveränderliche `sub_claim_prefix` der GitHub-OIDC-Konfiguration). Die Eingabe
-bei Folgeplänen beibehalten. Ohne diese Eingabe entfernt OpenTofu beide
-Vertrauensbeziehungen.
-
-Je Projekt einen eigenen Linux-Rechner mit dem geprüften Commit unter
-`/opt/opnsense-lab`, einem privaten dauerhaften Verzeichnis `.local` und den
-oben beschriebenen Accelerator-Skripten einrichten.
-
-| LAB_TOPOLOGY | Runner-Label | GitHub-Environment |
+| Topologie | Geschütztes Environment | Temporäre Ressourcen |
 | --- | --- | --- |
-| single | opnsense-lab-single | opnsense-lab |
-| ha | opnsense-lab-ha | opnsense-lab-ha |
+| single | opnsense-lab | 10 |
+| ha | opnsense-lab-ha | 15 |
 
-`LAB_PROJECT_ID` und `STACKIT_SERVICE_ACCOUNT_EMAIL` aus den zugehörigen
-Outputs `project_ids` und `runner_emails` setzen. Bootstrap-State, Schlüssel
-und `STACKIT_SERVICE_ACCOUNT_KEY_PATH` bleiben außerhalb des Runners.
-`ACCELERATOR` und `PIN_HOOK` lokal setzen. In Actions erhält das Prüfprogramm
-das kurzlebige STACKIT-Token über stdin bis EOF. Der HA-Stromtest nutzt
-ebenfalls die Föderation. OpenTofu liest je Aufruf eine frische GitHub-Assertion
-aus einer anonymen Datei im Arbeitsspeicher. Beide Rechner und die Beschränkung
-auf diesen Workflow prüfen. Erst danach die Repository-Variable
-`OPNSENSE_LAB_READY=true` setzen. **Live appliance qualification** mit einer
-Kandidaten-ID und einer oder beiden Topologien starten. Beide Projekte laufen
-unabhängig. Protokolle bleiben unter `.local/`. Nach Abbruch oder Zeitüberschreitung
-das Inventar prüfen.
+### Einrichtung
 
-Meldet das Primärsystem nach der Konfiguration BACKUP, beobachtet das Lab
-beide Knoten bis zu sechs Minuten, solange der zweite Knoten MASTER ist.
-Eine verspätete Rollenwahl bleibt als fehlgeschlagene Erstprüfung sichtbar.
-Beide Knoten benötigen aktives CARP ohne Herabsetzung und ohne Wartungsmodus.
-Fehlt die virtuelle IP oder melden beide dieselbe Rolle, endet die Beobachtung
-sofort. Siehe [Issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).
+1. Beide Environments auf den Branch main beschränken und ein Review
+   voraussetzen. Die Lab-Variable `github_federation` enthält `repository`
+   (Organisation/Repository) und `subject_prefix` (das unveränderliche
+   `sub_claim_prefix` der GitHub-OIDC-Konfiguration). Bei Folgeplänen
+   beibehalten. Den verschlüsselten Lab-State des Betreibers verwenden.
+2. Je Environment die Variablen `LAB_PROJECT_ID` und
+   `STACKIT_SERVICE_ACCOUNT_EMAIL` aus den zugehörigen Outputs `project_ids`
+   und `runner_emails` setzen. Jeweils 40 zufällige Bytes erzeugen und als
+   80 kleine Hexziffern im Environment-Secret `FIXTURE_STATE_KEY` speichern.
+   Den Schlüssel für die Wiederherstellung unverändert lassen.
+3. Die Repository-Variable `OPNSENSE_LAB_READY=true` setzen. Die Projektrollen
+   verwenden kurzlebige GitHub-OIDC-Zugänge für diesen manuell gestarteten
+   Workflow auf main. Betreiberzugänge und dauerhafte VMs sind entbehrlich.
+
+Der Runner begrenzt HTTPS auf seine öffentliche IPv4 /32 und prüft vor der
+ersten administrativen API-Anfrage den TLS-Fingerabdruck über die authentifizierte
+VM-Konsole. Scheitert die Konsolenprüfung, endet der Test. HA prüft zusätzlich
+die Wiederaufnahme der Konfiguration, CARP-Rollen, Ausfall, Rückkehr und
+Policy-Synchronisierung. Eine verspätete erste Rollenwahl bleibt als Fehler
+sichtbar. Siehe [Issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).
+
+### Wiederherstellung
+
+Der Rückbau läuft auch nach Testfehlern und prüft State und Projektinventar.
+Nach dem Apply speichert der Workflow sieben Tage lang ein AES-GCM-verschlüsseltes
+Artefakt mit verschlüsseltem Test-State, Eingaben und Kandidatenmanifest.
+Schlüssel, Plan, Konsolendaten und Firewall-Zugang bleiben außerhalb des Artefakts.
+
+Bei Runner-Verlust nach dem Upload zuerst das Ende des alten Laufs bestätigen.
+Dieselbe Version und betroffene Topologie mit der ursprünglichen Workflow-Lauf-ID
+in `recover_run` starten. Der Lauf stellt den State ausschließlich für den
+Rückbau wieder her. Bei Ausfall vor dem Upload oder abgelaufenem Artefakt
+das Projektinventar prüfen und die betroffenen Ressourcen manuell abgleichen.
+Das dauerhafte Lab bleibt erhalten.

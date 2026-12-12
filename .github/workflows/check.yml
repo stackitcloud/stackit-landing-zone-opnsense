@@ -11,8 +11,9 @@ jobs:
         with:
           persist-credentials: false
       - run: node test/image.test.mjs
-      - run: python3 -m py_compile appliance.py failover.py fixture.py qualify.py
-      - run: python3 -m unittest discover -s test
+      - run: python3 -m py_compile appliance.py failover.py fixture.py qualify.py identity.py hosted.py pin.py
+      - run: node --check console.cjs
+      - run: /usr/bin/python3 -m unittest discover -s test
       - name: Validate candidate files
         run: |
           node --input-type=module <<'JS'

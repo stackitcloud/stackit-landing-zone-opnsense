@@ -35,7 +35,7 @@ The catalogue module builds an unsigned proposal from the previous trusted
 catalogue and a qualification record. It requires matching image and manifest
 hashes and report hashes for standalone, HA, configuration, failover, retry and
 retirement. It checks structure only. The approver must verify the underlying
-reports. Live tests, managed signing and publication are pending.
+reports. Managed signing and publication are pending.
 
 The consumer accepts an Ed25519 signature over the exact catalogue bytes,
 including all embedded manifests. Supply a trusted PEM public key independently.
@@ -140,47 +140,56 @@ Cleanup uses the separate encrypted fixture state even after failed checks.
 After a host crash inspect the project and state, then run
 `python3 fixture.py ha destroy` or `python3 fixture.py single destroy` with
 the original inputs. If state is missing, reconcile the inventory manually.
-Keep local errors and pin material private. CI only runs offline checks and
+Keep local errors and pin material private. Pull requests run offline checks and
 mock plans. Live tests do not publish or promote images.
 
-### Manual live workflow
+## GitHub-hosted live qualification
 
-The live workflow runs on main only. Before enabling it, restrict a dedicated
-runner group to this reviewed workflow on main, protect the `opnsense-lab`
-environment with branch restrictions and required reviewers, and isolate the
-operator host from PR jobs. If workflow-level isolation is unavailable, keep
-running locally. Never register a general-purpose developer host or use the
-organization bootstrap identity on this runner.
+Start **Live appliance qualification** on main. Choose a reviewed release
+such as `26.7.11-1` and `single`, `ha` or `both`. Leave `recover_run` empty.
+Review the commit and approve each selected environment. Separate Ubuntu
+runners can test both topologies in parallel. Each project runs one job at
+a time. An unexpected inventory stops provisioning.
 
-Protect both environments with required reviews and main-only deployment policies.
-The lab creates two service accounts with project-specific IaaS roles. Only the
-HA account can start and stop servers. Set the OpenTofu input `github_federation`
-to an object with `repository` (owner/name) and `subject_prefix` (the immutable
-`sub_claim_prefix` from GitHub's repository OIDC configuration). Keep this input
-on subsequent lab plans. Omitting it removes both trust relationships.
-
-Use a separate Linux host per project. Provision the reviewed dispatch commit
-at `/opt/opnsense-lab`, a private persistent `.local` directory and the pinned
-Accelerator scripts described above. Configure the following on each host.
-
-| LAB_TOPOLOGY | Runner label | GitHub environment |
+| Topology | Protected environment | Temporary resources |
 | --- | --- | --- |
-| single | opnsense-lab-single | opnsense-lab |
-| ha | opnsense-lab-ha | opnsense-lab-ha |
+| single | opnsense-lab | 10 |
+| ha | opnsense-lab-ha | 15 |
 
-Set `LAB_PROJECT_ID` and `STACKIT_SERVICE_ACCOUNT_EMAIL` from the corresponding
-`project_ids` and `runner_emails` outputs. Keep the bootstrap state, key and
-`STACKIT_SERVICE_ACCOUNT_KEY_PATH` off the runner. Set `ACCELERATOR` and
-`PIN_HOOK`. In Actions, this hook receives the short-lived STACKIT token via
-stdin until EOF. The HA power check also uses federation automatically.
-OpenTofu reads a fresh GitHub assertion via an anonymous memory file on Linux.
-Before activation, verify both hosts and the restriction to this workflow.
-Only then set the repository variable
-`OPNSENSE_LAB_READY=true`. Dispatch **Live appliance qualification** with a
-candidate ID and one topology or both. Each project runs independently.
-Logs stay under `.local/`. Check inventory after cancellation or timeout.
+### Operator setup
 
-If the primary reports BACKUP after configuration, the lab observes both
-nodes for up to six minutes while the secondary remains MASTER. A delayed
-election stays visible as a failed native check. Both peers must have CARP enabled, zero demotion and maintenance mode off. A missing VIP, two masters
-or two backups stops observation immediately. See [issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).
+1. Limit both environments to the main branch and require a reviewer. Set
+   the lab input `github_federation` to an object containing `repository`
+   (owner/name) and `subject_prefix` (the immutable `sub_claim_prefix` from
+   GitHub's OIDC configuration). Keep it on subsequent lab plans. Apply
+   from the encrypted operator lab state.
+2. In each environment, configure `LAB_PROJECT_ID` and
+   `STACKIT_SERVICE_ACCOUNT_EMAIL` from the corresponding `project_ids` and
+   `runner_emails` outputs. Generate a distinct random 40-byte key per
+   environment and store its 80 lowercase hex characters as the environment
+   secret `FIXTURE_STATE_KEY`. Keep the key stable across recovery attempts.
+3. Set the repository variable `OPNSENSE_LAB_READY=true`. The two project
+   roles use short-lived GitHub OIDC credentials scoped to dispatch of
+   this workflow on main. No operator credentials or permanent VMs are needed.
+
+The runner limits HTTPS ingress to its public IPv4 /32. Before the first
+administrative API call it compares the TLS leaf fingerprint through the
+authenticated VM console. A console rendering or login failure stops the test.
+HA checks include configuration retry, CARP election, power failover,
+recovery and policy synchronization. A delayed initial election remains a
+failed check even when the roles later recover. See [issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).
+
+### Recovery
+
+The cleanup step runs after test failures and checks both OpenTofu state and
+the project inventory. After apply, the workflow uploads an AES-GCM encrypted
+checkpoint for seven days containing the encrypted fixture state, inputs and
+candidate manifest. The encryption key, plan, console data and appliance access
+seed stay out of the artifact.
+
+If a runner disappears after upload, confirm the old run has ended. Dispatch
+the same release and affected topology with the original workflow run ID in
+`recover_run`. This restores the checkpoint only for destruction. If the
+runner disappears before upload or the artifact has expired, inspect the
+project inventory and reconcile the affected resources manually. Never
+destroy the persistent lab root as a recovery measure.
