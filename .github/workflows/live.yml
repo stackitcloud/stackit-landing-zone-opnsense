@@ -6,6 +6,9 @@ on:
         description: Reviewed candidate release ID
         required: true
         type: string
+      recover_run:
+        description: Optional previous run ID for cleanup only (first attempt)
+        type: string
       topology:
         description: Dedicated test project
         type: choice
@@ -19,6 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      revision: ${{ steps.validate.outputs.revision }}
       targets: ${{ steps.validate.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -38,10 +42,11 @@ jobs:
               candidate(readFileSync('candidates/' + RELEASE + '.json')).release !== RELEASE)
             throw Error('Invalid candidate');
           if (!['single','ha','both'].includes(TOPOLOGY)) throw Error('Invalid topology');
+          console.log('revision=' + candidate(readFileSync('candidates/' + RELEASE + '.json')).accelerator);
           console.log('targets=' + JSON.stringify(TOPOLOGY === 'both' ? ['single','ha'] : [TOPOLOGY]));
           JS
           if [[ "$READY" != true ]]; then
-            echo "::error::Lab runner and protected environment not enabled"
+            echo "::error::Lab and protected environment not enabled"
             exit 1
           fi
   qualify:
@@ -49,6 +54,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
     environment: ${{ matrix.topology == 'ha' && 'opnsense-lab-ha' || 'opnsense-lab' }}
     strategy:
       fail-fast: false
@@ -57,29 +63,66 @@ jobs:
     concurrency:
       group: opnsense-lab-${{ matrix.topology }}
       cancel-in-progress: false
-    runs-on:
-      group: opnsense-lab
-      labels: "opnsense-lab-${{ matrix.topology }}"
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      CANDIDATE: ${{ inputs.release }}.json
+      LAB_TOPOLOGY: ${{ matrix.topology }}
+      LAB_PROJECT_ID: ${{ vars.LAB_PROJECT_ID }}
+      STACKIT_SERVICE_ACCOUNT_EMAIL: ${{ vars.STACKIT_SERVICE_ACCOUNT_EMAIL }}
+      RECOVER_RUN: ${{ inputs.recover_run }}
+      CHECKPOINT_DISABLE: '1'
     steps:
-      - name: Run reviewed operator checkout and verify cleanup
-        env:
-          RELEASE: ${{ inputs.release }}
-          TOPOLOGY: ${{ matrix.topology }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: '1.12.6'
+          tofu_wrapper: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: inputs.recover_run == ''
+        with:
+          repository: stackitcloud/stackit-landing-zone
+          ref: ${{ needs.prepare.outputs.revision }}
+          path: accelerator
+          persist-credentials: false
+      - name: Prepare verified test scripts
+        if: inputs.recover_run == ''
         run: |
           set -euo pipefail
-          umask 077
-          cd /opt/opnsense-lab
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test -z "$(git status --porcelain --untracked-files=normal)"
-          export CANDIDATE="$RELEASE.json"
-          args=("$TOPOLOGY" "$ACCELERATOR" "$PIN_HOOK")
-          test "$LAB_TOPOLOGY" = "$TOPOLOGY"
-          test -z "${STACKIT_SERVICE_ACCOUNT_KEY_PATH:-}"
-          python3 -B qualify.py "${args[@]}" > ".local/$TOPOLOGY-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log" 2>&1 || {
-            echo "::error::Qualification failed. Inspect the protected operator log and verify cleanup."
-            exit 1
-          }
-          test -f ".local/$TOPOLOGY/empty.tfstate"
-          test ! -e ".local/$TOPOLOGY/terraform.tfstate"
-          echo "$RELEASE / $TOPOLOGY completed, fixture state empty" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -m700 .local
+          git -C accelerator archive HEAD src/modules/connectivity src/modules/firewall-config | tar -x -C .local
+          npm ci --ignore-scripts --no-audit --no-fund
+          /usr/bin/python3 -c "import requests, cryptography" || sudo apt-get install -y python3-requests python3-cryptography
+          /usr/bin/python3 -c 'from qualify import verify_source; verify_source("accelerator")'
+      - if: inputs.recover_run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recover_run }}
+          name: checkpoint-${{ matrix.topology }}-1
+      - name: Provision or restore for cleanup
+        id: provision
+        env:
+          FIXTURE_STATE_KEY: ${{ secrets.FIXTURE_STATE_KEY }}
+        run: |
+          phase=start
+          if [[ -n "$RECOVER_RUN" ]]; then phase=restore; fi
+          /usr/bin/python3 -u hosted.py "$LAB_TOPOLOGY" "$phase"
+      - name: Preserve encrypted recovery checkpoint
+        if: always() && inputs.recover_run == '' && hashFiles('checkpoint.bin') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: checkpoint-${{ matrix.topology }}-${{ github.run_attempt }}
+          path: checkpoint.bin
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify appliance and policy
+        if: inputs.recover_run == ''
+        timeout-minutes: 40
+        run: /usr/bin/python3 -u hosted.py "$LAB_TOPOLOGY" test
+      - name: Destroy and check cloud inventory
+        if: always() && steps.provision.outcome != 'skipped'
+        timeout-minutes: 25
+        run: /usr/bin/python3 -u hosted.py "$LAB_TOPOLOGY" cleanup

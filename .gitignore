@@ -10,3 +10,5 @@
 *.tfvars.json
 crash*.log
 __pycache__/
+node_modules/
+checkpoint.bin

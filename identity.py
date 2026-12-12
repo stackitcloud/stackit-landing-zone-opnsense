@@ -1,4 +1,4 @@
-"""Short-lived credentials for the reviewed self-hosted GitHub job."""
+"""Short-lived credentials for the reviewed github-hosted GitHub job."""
 from contextlib import contextmanager
 import json
 import os
@@ -15,7 +15,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def binding(topology):
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         return None
-    if (os.environ.get('RUNNER_ENVIRONMENT') != 'self-hosted'
+    if (os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted'
             or os.environ.get('GITHUB_REF') != 'refs/heads/main'
             or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or os.environ.get('LAB_TOPOLOGY') != topology

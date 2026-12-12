@@ -70,7 +70,7 @@ resource "stackit_service_account_federated_identity_provider" "runner" {
       sub                = "${var.github_federation.subject_prefix}:environment:${each.key == "ha" ? "opnsense-lab-ha" : "opnsense-lab"}"
       workflow_ref       = "${var.github_federation.repository}/.github/workflows/live.yml@refs/heads/main"
       event_name         = "workflow_dispatch"
-      runner_environment = "self-hosted"
+      runner_environment = "github-hosted"
     } : { item = item, operator = "equals", value = value }
   ]
 }

@@ -61,7 +61,14 @@ def run(topology, phase):
                          TF_DATA_DIR=str(directory/'data')), capture_output=True)
         if result.returncode:
             (work / (args[0]+'.err')).write_bytes(result.stderr + result.stdout)
-            raise RuntimeError('OpenTofu ' + args[0] + ' failed, inspect protected local log')
+            if bound_project:
+                import re
+                # Only provider diagnostics with no request headers or payloads.
+                lines = result.stderr.decode(errors="replace").splitlines()
+                for line in lines:
+                    if line.startswith("Error:") or "Status code:" in line:
+                        print(re.sub(r"[a-zA-Z0-9._/-]{32,}", "[redacted]", line[:160]), flush=True)
+            raise RuntimeError('OpenTofu '  + args[0] + ' failed, inspect protected local log')
         return result.stdout
 
     bound_project = identity.binding(topology)

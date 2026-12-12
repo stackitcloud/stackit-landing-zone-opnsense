@@ -9,7 +9,7 @@ import identity
 
 
 @patch.dict(os.environ, {
-    'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'self-hosted',
+    'GITHUB_ACTIONS': 'true', 'RUNNER_ENVIRONMENT': 'github-hosted',
     'GITHUB_REF': 'refs/heads/main', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
     'LAB_TOPOLOGY': 'ha', 'LAB_PROJECT_ID': '11111111-1111-4111-8111-111111111111',
     'STACKIT_SERVICE_ACCOUNT_EMAIL': 'ha@example.com', 'STACKIT_SERVICE_ACCOUNT_KEY_PATH': '',
