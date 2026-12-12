@@ -107,3 +107,40 @@ Das dauerhafte Lab bleibt davon ausgenommen. Vor der Aktivierung echter
 Cloud-Tests in der CI projektspezifische Identitäten und dauerhafte
 State-Ablagen für die Testläufe bereitstellen. Organisationsschlüssel und
 Lab-State niemals als Workflow-Artefakt hochladen.
+
+## Live-Test auf dem Betreiberrechner
+
+Verwende einen vertrauenswürdigen Linux-Rechner mit Python ab 3.11, requests,
+Node, Bash, curl, Git und OpenTofu. Unter `.local/lab` liegen der verschlüsselte
+`terraform.tfstate`, `state.key` und das initialisierte Verzeichnis `data/`.
+Nur der Betreiber erhält Zugriff. Wer Schlüssel und State besitzt, kann den
+State entschlüsseln. Setze `STACKIT_SERVICE_ACCOUNT_KEY_PATH` auf den Pfad zum
+Betreiberschlüssel. Optional geben `TOFU` und `IMAGE_FILE` den Pfad zur Binary
+und zum lokalen QCOW2 an. Verwende durchgehend denselben Rechner und Checkout.
+
+Die [Befehle für beide Topologien](README.md#live-qualification-on-the-operator-host)
+verwenden das lokale Git-Repository des Accelerators in `ACCELERATOR` und
+zwei betreiberspezifische Programme mit absoluten Pfaden. Beide Programme
+erben nur PATH und HOME und bleiben mit den Zugangsdaten außerhalb von GitHub.
+
+- `PIN_HOOK` erhält Topologie, Pfad zur JSON-Datei mit Projekt, Servern und
+  öffentlichen IPs in Knotenreihenfolge sowie ein leeres Zielverzeichnis.
+  Nach dem Boot prüft das Programm jedes TLS-Zertifikat unabhängig über die
+  authentifizierte Serverkonsole. Es speichert das bestätigte PEM unter dem
+  SHA-256 von `https://<IPv4>` in kleinen Hexziffern mit Endung `.pem`.
+  Bei Unsicherheit bricht es ab.
+- `TOKEN_HOOK` erhält die HA-Projekt-UUID und gibt ausschließlich ein kurzlebiges
+  Zugriffstoken zum Lesen, Stoppen und Starten des Primärservers auf stdout aus.
+
+Der Test sperrt die Topologie und prüft Skripte, Image, Plan, Drift, wiederholte
+Initialisierung, Netzwerkschnittstellen und Alias-Änderungen. HA prüft zusätzlich
+die Wiederaufnahme nach der Backup-Konfiguration, die CARP-Rollen, die Übernahme
+bei gestopptem Primärserver, die Rückkehr und die Synchronisierung. Eine
+fehlerhafte erste Rollenwahl bleibt auch nach manueller Korrektur ein Fehler.
+
+Bei Fehlern räumt der Test über seinen eigenen verschlüsselten State auf.
+Nach einem Rechnerausfall zuerst Projekt und State prüfen. Mit unveränderten
+Eingaben `python3 fixture.py ha destroy` oder `python3 fixture.py single destroy`
+ausführen. Fehlt der State, den Bestand manuell abgleichen. Fehlerprotokolle
+und Zertifikate vertraulich behandeln. Die CI prüft nur lokal und mit
+simulierten Providern. Der Live-Test veröffentlicht keine Images.

@@ -11,6 +11,8 @@ jobs:
         with:
           persist-credentials: false
       - run: node test/image.test.mjs
+      - run: python3 -m py_compile appliance.py failover.py fixture.py qualify.py
+      - run: python3 -m unittest discover -s test
       - name: Validate candidate files
         run: |
           node --input-type=module <<'JS'
@@ -21,12 +23,15 @@ jobs:
             if (name !== m.release + '.json') throw Error('filename_mismatch');
           }
           JS
-  lab:
+  infrastructure:
+    strategy:
+      matrix:
+        root: [lab, fixture]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: infra/lab
+        working-directory: infra/${{ matrix.root }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

@@ -9,3 +9,4 @@
 *.tfvars
 *.tfvars.json
 crash*.log
+__pycache__/

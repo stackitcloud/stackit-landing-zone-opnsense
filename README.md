@@ -100,3 +100,45 @@ A test cleanup owns only its deployment resources. Exclude the persistent
 lab root from cleanup. Before enabling live CI, provide project-scoped
 execution identities and durable state storage for the test runs. Never
 upload the organization bootstrap key or the lab state as a workflow artifact.
+
+## Live qualification on the operator host
+
+Use one trusted Linux host with Python 3.11+, requests, Node, Bash, curl, Git
+and OpenTofu. Keep the protected lab files under `.local/lab` (encrypted
+`terraform.tfstate`, `state.key` and initialized `data/`). Restrict the entire
+directory to the operator. Local access to both key and state allows decryption.
+Set `STACKIT_SERVICE_ACCOUNT_KEY_PATH` to the operator key path. Set `TOFU`
+and `IMAGE_FILE` for alternative executable and local QCOW2 paths. Use the same
+operator and checkout throughout. Only run reviewed candidate revisions.
+
+```bash
+set -eo pipefail
+export CANDIDATE=26.7.11-1.json
+revision=$(node -p "require('./candidates/' + process.env.CANDIDATE).accelerator")
+git -C "$ACCELERATOR" archive "$revision" src/modules/connectivity src/modules/firewall-config | tar -x -C .local
+python3 qualify.py single "$ACCELERATOR" "$PIN_HOOK"
+python3 qualify.py ha "$ACCELERATOR" "$PIN_HOOK" --token "$TOKEN_HOOK"
+```
+
+`ACCELERATOR` points to the local Accelerator Git repository. Supply absolute
+paths to two trusted operator executables. The pin hook receives the topology,
+fixture JSON (project, servers and public_ips in node order) and empty pin
+directory. Wait for boot and verify each TLS certificate independently through
+the authenticated server console. Write each verified PEM as the lowercase
+SHA-256 hex of `https://<IPv4>` plus `.pem`. Fail on uncertainty. The HA token
+hook receives the project UUID and prints only a short-lived access token on
+stdout for reading, stopping and starting the primary server. Hooks inherit
+only PATH and HOME. Keep both hooks and all credentials off GitHub.
+
+Each run locks its topology, checks the pinned scripts, image, plan and drift,
+then checks repeated initialization, NICs and alias changes. HA also tests a
+restart of configuration after the backup step, CARP election, takeover during
+a real primary stop, recovery and peer synchronization. An initial election
+failure fails the run even if a manual reboot later restores service.
+
+Cleanup uses the separate encrypted fixture state even after failed checks.
+After a host crash inspect the project and state, then run
+`python3 fixture.py ha destroy` or `python3 fixture.py single destroy` with
+the original inputs. If state is missing, reconcile the inventory manually.
+Keep local errors and pin material private. CI only runs offline checks and
+mock plans. Live tests do not publish or promote images.
