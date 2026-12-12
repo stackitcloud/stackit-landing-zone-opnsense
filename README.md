@@ -52,3 +52,27 @@ The caller protects the lock and supplies trusted runtime metadata in
 `accelerator`, `stackitProvider`, `opnsenseProvider` and `contract`. A newer stable selection
 cannot change the pinned image. These commands are not yet wired into hosted
 runners. A new image does not upgrade existing boot volumes.
+
+## Accelerator integration
+
+The [consumer workflow](.github/workflows/consumer.yml) checks out the precise
+Accelerator revision for each candidate and compares the STACKIT and OPNsense
+provider versions with its dependency lock. For 26.7.11-1 the runner embeds
+`76aa91ef`. Its source tree under `src/` matches release commit `7f2b44ba`.
+
+To reproduce the test, use a clean, disposable checkout of that revision,
+Python 3, Node.js 22 and OpenTofu 1.12.5. Run from this repository.
+
+```sh
+node consumer.mjs candidates/26.7.11-1.json /path/to/accelerator
+```
+
+Append a local QCOW2 path to reuse verified bytes. The command materializes
+the image under `src/`, runs firewall tests and OpenTofu single-node and HA
+plans with mock providers, then removes its image. It initializes providers
+without a backend. The test needs no tenant credentials. A pass cannot serve
+as a live deployment, failover or retirement receipt.
+
+Live qualification needs a dedicated test identity, an isolated state per run
+and topology, unique resource names and cleanup that survives a cancelled job.
+Never point this workflow at the shared deployment verification state.

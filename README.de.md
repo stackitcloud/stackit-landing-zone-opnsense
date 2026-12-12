@@ -54,3 +54,30 @@ Der Aufrufer schützt die Auswahl und liefert die vertrauenswürdige Datei
 und `contract`. Ein Stable-Wechsel
 ändert das festgelegte Image nicht. Die gehosteten Runner verwenden diese Befehle
 noch nicht. Ein neues Image aktualisiert bestehende Boot-Volumes nicht.
+
+## Integration mit dem Accelerator
+
+Die [Testpipeline](.github/workflows/consumer.yml) lädt für jeden Kandidaten
+die genaue Accelerator-Revision und vergleicht die Versionen der STACKIT- und
+OPNsense-Provider mit der Lockdatei. Bei 26.7.11-1 enthält der Runner
+`76aa91ef`. Dessen Stand unter `src/` entspricht dem Release-Commit `7f2b44ba`.
+
+Für einen lokalen Test einen sauberen temporären Checkout dieser Revision,
+Python 3, Node.js 22 und OpenTofu 1.12.5 verwenden. Im vorliegenden Repository
+den folgenden Befehl ausführen.
+
+```sh
+node consumer.mjs candidates/26.7.11-1.json /pfad/zum/accelerator
+```
+
+Optional den Pfad einer lokalen QCOW2-Datei anhängen. Der Test stellt das
+geprüfte Image unter `src/` bereit, führt Firewall-Tests und OpenTofu-Pläne
+für Einzelbetrieb und HA mit simulierten Providern aus und entfernt seine
+Image-Datei wieder. Die Provider-Initialisierung erfolgt ohne Backend. Es sind
+keine Kundenrechte erforderlich. Der Test belegt weder ein echtes Deployment
+noch Failover oder Rückbau.
+
+Live-Tests brauchen eine eigene Testidentität, getrennte States je Lauf und
+Topologie, eindeutige Ressourcennamen und eine Bereinigung, die auch nach
+Abbruch funktioniert. Der gemeinsame State der Deployment-Prüfung bleibt
+ausgeschlossen.
