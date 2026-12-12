@@ -3,3 +3,9 @@
 *.key
 .image-*/
 .local/
+.terraform/
+*.tfplan
+*.tfstate*
+*.tfvars
+*.tfvars.json
+crash*.log

@@ -21,3 +21,21 @@ jobs:
             if (name !== m.release + '.json') throw Error('filename_mismatch');
           }
           JS
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/lab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: '1.12.6'
+          tofu_wrapper: false
+      - run: tofu fmt -check
+      - run: tofu init -backend=false -lockfile=readonly -input=false
+      - run: tofu validate
+      - run: tofu test

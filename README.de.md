@@ -81,3 +81,29 @@ Live-Tests brauchen eine eigene Testidentität, getrennte States je Lauf und
 Topologie, eindeutige Ressourcennamen und eine Bereinigung, die auch nach
 Abbruch funktioniert. Der gemeinsame State der Deployment-Prüfung bleibt
 ausgeschlossen.
+
+## Dauerhafte Testprojekte
+
+[infra/lab](infra/lab) verwaltet den Ordner `OPNSense` und zwei dauerhafte
+Testprojekte für EU01. OpenTofu 1.12.6 und die eingecheckte Provider-Lockdatei
+verwenden. Der Betreiber setzt `TF_VAR_organization_id` und
+`TF_VAR_owner_email` in seiner Umgebung. Der Testbenutzer ist Owner. Nur
+die Ersteinrichtung benötigt Zugriff auf Organisationsebene. Die CI prüft
+Formatierung, Validierung und einen simulierten Plan ohne Cloud-Zugangsdaten.
+
+Bei Änderungen den bestehenden verschlüsselten Lab-State mit seiner passenden
+Verschlüsselungskonfiguration verwenden. Für ein bestehendes Lab niemals mit
+leerem State starten. Den Plan vor dem Apply prüfen. Ordner und Projekte haben
+einen Löschschutz. Der Output `project_ids` ordnet die Topologien den Projekten zu.
+
+| Schlüssel | Projekt | Verwendung |
+| --- | --- | --- |
+| single | opnsense-test-single | Einzelne Firewall |
+| ha | opnsense-test-ha | Primärsystem, Sekundärsystem und Failover-Tests |
+
+Testdeployments in getrennten States verwalten und Läufe je Projekt
+nacheinander ausführen. Die Bereinigung entfernt nur die eigenen Testressourcen.
+Das dauerhafte Lab bleibt davon ausgenommen. Vor der Aktivierung echter
+Cloud-Tests in der CI projektspezifische Identitäten und dauerhafte
+State-Ablagen für die Testläufe bereitstellen. Organisationsschlüssel und
+Lab-State niemals als Workflow-Artefakt hochladen.

@@ -76,3 +76,27 @@ as a live deployment, failover or retirement receipt.
 Live qualification needs a dedicated test identity, an isolated state per run
 and topology, unique resource names and cleanup that survives a cancelled job.
 Never point this workflow at the shared deployment verification state.
+
+## Persistent test projects
+
+[infra/lab](infra/lab) manages the `OPNSense` folder and two persistent projects
+in EU01. Use OpenTofu 1.12.6 and the committed provider lock. Supply
+`TF_VAR_organization_id` and `TF_VAR_owner_email` through the operator environment.
+The owner is the test identity. Only the bootstrap operator needs organization
+access. CI runs format, validation and a mock plan without credentials.
+
+Use the existing encrypted lab state and matching encryption configuration for
+any changes. Never initialize an empty state for an existing lab. Review the
+plan before applying. The folder and projects have deletion protection.
+Read `project_ids` from the state to bind each topology to its project.
+
+| Key | Project | Use |
+| --- | --- | --- |
+| single | opnsense-test-single | Standalone appliance |
+| ha | opnsense-test-ha | Primary, secondary and failover tests |
+
+Keep test deployments in separate states and serialize runs per project.
+A test cleanup owns only its deployment resources. Exclude the persistent
+lab root from cleanup. Before enabling live CI, provide project-scoped
+execution identities and durable state storage for the test runs. Never
+upload the organization bootstrap key or the lab state as a workflow artifact.
