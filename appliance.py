@@ -14,6 +14,18 @@ import time
 from fixture import ROOT, require, locked
 
 
+def healthy_pair(client):
+    for index, expected in enumerate(('MASTER', 'BACKUP')):
+        data = json.loads(client(index).request('/api/diagnostics/interface/get_vip_status'))
+        roles = [row['status'] for row in data['rows']
+                 if str(row.get('vhid')) == '42' and row.get('subnet') == '10.98.17.6']
+        carp = data['carp']
+        require(roles == [expected] and str(carp.get('demotion')) == '0'
+                and str(carp.get('allow')) == '1' and carp.get('maintenancemode') is False,
+                f'node {index} not ready for HA')
+    print('both CARP nodes enabled without demotion', flush=True)
+
+
 def observe_election(client, timeout=360):
     """Diagnose delayed elections without reconfiguring either peer."""
     peers = [client(0), client(1)]
@@ -143,6 +155,7 @@ def probe(topology, phase):
             if phase == 'backup':
                 return
     fw['verify_carp_pair'](dict(env,OPNSENSE_ENDPOINT=urls[0],OPNSENSE_BACKUP_ENDPOINT=urls[1]))
+    healthy_pair(client)
 
 
 if __name__ == '__main__':

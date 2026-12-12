@@ -168,5 +168,6 @@ das Inventar prüfen.
 Meldet das Primärsystem nach der Konfiguration BACKUP, beobachtet das Lab
 beide Knoten bis zu sechs Minuten, solange der zweite Knoten MASTER ist.
 Eine verspätete Rollenwahl bleibt als fehlgeschlagene Erstprüfung sichtbar.
+Beide Knoten benötigen aktives CARP ohne Herabsetzung und ohne Wartungsmodus.
 Fehlt die virtuelle IP oder melden beide dieselbe Rolle, endet die Beobachtung
 sofort. Siehe [Issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).

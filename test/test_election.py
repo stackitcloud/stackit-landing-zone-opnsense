@@ -29,3 +29,22 @@ class Election(unittest.TestCase):
 
     def test_timeout(self):
         self.assertEqual(self.observe([('BACKUP', 'MASTER')], timeout=0), (False, 0))
+
+
+class Health(unittest.TestCase):
+    def test_require_two_eligible_nodes(self):
+        from appliance import healthy_pair
+        peers = [Mock(), Mock()]
+        healthy = {'demotion': '0', 'allow': '1', 'maintenancemode': False}
+        for change in [{}, {'demotion': '240'}, {'demotion': None}, {'allow': '0'},
+                       {'maintenancemode': True}]:
+            for i, role in enumerate(['MASTER', 'BACKUP']):
+                peers[i].request.return_value = json.dumps({
+                    'rows': [{'vhid': '42', 'subnet': '10.98.17.6', 'status': role}],
+                    'carp': {**healthy, **change} if i == 1 else healthy
+                })
+            if change:
+                with self.assertRaises(RuntimeError):
+                    healthy_pair(peers.__getitem__)
+            else:
+                healthy_pair(peers.__getitem__)

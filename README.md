@@ -164,5 +164,5 @@ Logs stay under `.local/`. Check inventory after cancellation or timeout.
 
 If the primary reports BACKUP after configuration, the lab observes both
 nodes for up to six minutes while the secondary remains MASTER. A delayed
-election stays visible as a failed native check. A missing VIP, two masters
+election stays visible as a failed native check. Both peers must have CARP enabled, zero demotion and maintenance mode off. A missing VIP, two masters
 or two backups stops observation immediately. See [issue #1](https://github.com/stackitcloud/stackit-landing-zone-opnsense/issues/1).
