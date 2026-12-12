@@ -12,6 +12,19 @@ const raw = read(file);
 const m = candidate(raw);
 if (m.release !== RELEASE) throw Error('wrong_release');
 const gh = (...args) => execFileSync('gh',args,{encoding:'utf8', maxBuffer:16*1024*1024});
+async function jobLog(id) {
+  // Read as data. Raw logs may contain terminal control codes and sensitive values.
+  const path = 'repos/'+repo+'/actions/jobs/'+id+'/logs';
+  if (!process.env.GITHUB_ACTIONS) return gh('api',path);
+  const headers = {authorization:'Bearer '+process.env.GH_TOKEN};
+  const link = await fetch('https://api.github.com/'+path,{headers,redirect:'manual'});
+  if (link.status !== 302) throw Error('job_log_redirect_'+link.status);
+  const url = new URL(link.headers.get('location'));
+  if (url.protocol !== 'https:') throw Error('invalid_log_url');
+  const log = await fetch(url,{redirect:'error'}).catch(()=>{throw Error('log_unavailable')});
+  if (!log.ok) throw Error('log_status_'+log.status);
+  return log.text();
+}
 const api = path => JSON.parse(gh('api','repos/'+repo+'/'+path));
 const key = read('release-key.pem');
 const bytes = value => Buffer.from(JSON.stringify(value)+'\n');
@@ -44,7 +57,7 @@ for (const topology of ['single','ha','integration']) {
       throw Error('unresolved_failed_job');
     warnings.push({job:job.id,run:job.run_id,status:job.conclusion});
   }
-  reports[topology] = checkReport(raw,topology,found[0],gh('api',`repos/${repo}/actions/jobs/${found[0].id}/logs`));
+  reports[topology] = checkReport(raw,topology,found[0],await jobLog(found[0].id));
 }
 const results = {};
 for (const [name,target] of Object.entries({standalone:'single',ha:'ha',configuration:'ha',failover:'ha',
