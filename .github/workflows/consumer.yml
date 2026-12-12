@@ -1,0 +1,54 @@
+name: Accelerator integration (offline plans)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['candidates/**', 'image.mjs', 'cli.mjs', 'consumer.mjs', '.github/workflows/consumer.yml']
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.candidate.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: candidate
+        # Treat paths as data. Only validated commit hashes go to checkout.
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import {readFileSync,readdirSync} from 'node:fs';
+          import {candidate} from './image.mjs';
+          const include = readdirSync('candidates').map(name => {
+            const m = candidate(readFileSync('candidates/' + name));
+            if (name !== m.release + '.json') throw Error('filename_mismatch');
+            return {release:m.release,commit:m.accelerator};
+          });
+          console.log('matrix=' + JSON.stringify({include}));
+          JS
+  integration:
+    needs: discover
+    strategy:
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: stackitcloud/stackit-landing-zone
+          ref: ${{ matrix.commit }}
+          path: accelerator
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+        with:
+          tofu_version: '1.12.5'
+          tofu_wrapper: false
+      - name: Materialize candidate, verify consumer and run single and HA plans
+        env:
+          RELEASE: ${{ matrix.release }}
+        run: node consumer.mjs "candidates/$RELEASE.json" accelerator
