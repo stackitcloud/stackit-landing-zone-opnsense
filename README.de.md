@@ -7,6 +7,8 @@ Accelerator. Der erste Kandidat entspricht dem Image aus Accelerator-Commit
 `7f2b44ba`. Der Build bleibt extern. Die Endung der Release-ID kennzeichnet
 die Übernahme. Signierte Kataloge stehen unter [Releases](https://github.com/stackitcloud/stackit-landing-zone-opnsense/releases) bereit.
 
+[Konzept für Image-Build, Prüfung und Bereitstellung](docs/opnsense-image-lifecycle-concept.de.md)
+
 ## Kandidaten prüfen
 
 Ab Node.js 22 im Repository ausführen. Für die Ausgabe ein eigenes leeres
@@ -74,8 +76,8 @@ Der Aufrufer schützt die Auswahl und liefert die vertrauenswürdige Datei
 `runtime.json` aus seinem eigenen Build. Beide Befehle prüfen die exakte
 Übereinstimmung von `accelerator`, `stackitProvider`, `opnsenseProvider`
 und `contract`. Ein Stable-Wechsel
-ändert das festgelegte Image nicht. Die gehosteten Configurator-Runner verwenden diese Befehle
-noch nicht. Ein neues Image aktualisiert bestehende Boot-Volumes nicht.
+ändert das festgelegte Image nicht. Neue Configurator-Runner verwenden die beim Build
+festgelegte Version und laden das Image bei Bedarf. Ein neues Image aktualisiert bestehende Boot-Volumes nicht.
 
 ## Integration mit dem Accelerator
 
