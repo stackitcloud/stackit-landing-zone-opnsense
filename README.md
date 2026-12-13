@@ -7,6 +7,8 @@ Accelerator. The initial candidate is the image already referenced by Accelerato
 commit `7f2b44ba`. Its build process remains external. The local release suffix
 identifies this intake. See [Releases](https://github.com/stackitcloud/stackit-landing-zone-opnsense/releases) for signed catalogues.
 
+[Image build, qualification and delivery concept](docs/opnsense-image-lifecycle-concept.md)
+
 ## Inspect a candidate
 
 Use Node.js 22 or later. Run from the repository root in a fresh private directory
@@ -71,8 +73,8 @@ node cli.mjs prepare catalogue.json catalogue.sig trusted.pem runtime.json selec
 The caller protects the lock and supplies trusted runtime metadata in
 `runtime.json` from its own build. Both commands require exact matches for
 `accelerator`, `stackitProvider`, `opnsenseProvider` and `contract`. A newer stable selection
-cannot change the pinned image. These commands are not yet wired into hosted Configurator
-runners. A new image does not upgrade existing boot volumes.
+cannot change the pinned image. New Configurator runners use the version pinned at
+build time and fetch the image on demand. A new image does not upgrade existing boot volumes.
 
 ## Accelerator integration
 
